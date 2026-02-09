@@ -7,12 +7,12 @@ namespace shelly::ast
 
 /// @brief Provides a simple uniform namespace for tokens inside a single command.
 enum TokenKind {
+    UNKNOWN,
     STRING_LITERAL,
     PIPE,
     INPUT_REDIRECTION,
     OUTPUT_REDIRECTION,
     ERROR_REDIRECTION,
-    UNKNOWN
 };
 
 /// @todo migrate whitespace set to a config file.
