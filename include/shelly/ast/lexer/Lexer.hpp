@@ -36,8 +36,7 @@ public:
 protected:
 private:
 
-    std::optional<Token> nextToken;
-    bool nextTokenLoaded = false;
+    std::optional<Token> currentToken;
 
     std::string input;
     uint16_t charPointer = 0;
@@ -50,16 +49,16 @@ private:
         Success,                  ///< Operation completed successfully  
     };
 
-    inline char getAndAdvanceChar();
-    inline char getAndRetainChar();
+    inline void advanceChar();
+    inline char getChar();
     inline void revertAdvanceChar();
-    inline bool hasCharsLeft();
+    inline bool endOfInputReached();
 
     void skipWhitespace();
 
     void loadNextToken();
 
-    inline OperationResult loadStringLiteral(Location tokenLocation);
+    inline std::pair<Lexer::OperationResult, Token> loadStringLiteral(Location tokenLocation);
 
 };
 

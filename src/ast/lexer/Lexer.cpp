@@ -6,34 +6,26 @@ namespace shelly::ast
 Lexer::Lexer(std::string input) : input(std::move(input)) {}
 
 std::optional<Token> Lexer::consume() {
-    loadNextToken();
-    if (!nextTokenLoaded) {
-        return std::nullopt;
-    }
-    
-    nextTokenLoaded = false;
-    return nextToken;
+    std::optional<Token> token = peek();
+    currentToken = std::nullopt;
+
+    return token;
 }
 
 std::optional<Token> Lexer::peek() {
-    loadNextToken();
-    if (!nextTokenLoaded) {
-        return std::nullopt;
+    if (!currentToken.has_value()) {
+        loadNextToken();
     }
-
-    return nextToken;
+    return currentToken;
 }
 
 bool Lexer::hasTokensLeft() {
     skipWhitespace();
-    return hasCharsLeft();
+    return !endOfInputReached();
 }
 
 void Lexer::loadNextToken() {
-
-    if (nextTokenLoaded) {
-        return;
-    }
+    assert(!currentToken.has_value() && "Current token is already loaded, it should be nullopt - loadNextToken");
 
     if (!hasTokensLeft()) {
         return;
@@ -47,85 +39,85 @@ void Lexer::loadNextToken() {
 
     OperationResult tokenLexingResult = OperationResult::Success;
 
-    char currChar = getAndRetainChar();
+    char currChar = getChar();
     switch (currChar) {
         case '|': {
-            getAndAdvanceChar();
-            nextToken = Token(TokenKind::PIPE, tokenLocation);
+            advanceChar();
+            currentToken = Token(TokenKind::PIPE, tokenLocation);
             break;
         }
         case '>': {
-            getAndAdvanceChar();
-            nextToken = Token(TokenKind::OUTPUT_REDIRECTION, tokenLocation);
+            advanceChar();
+            currentToken = Token(TokenKind::OUTPUT_REDIRECTION, tokenLocation);
             break;
         }
         case '<': {
-            getAndAdvanceChar();
-            nextToken = Token(TokenKind::INPUT_REDIRECTION, tokenLocation);
+            advanceChar();
+            currentToken = Token(TokenKind::INPUT_REDIRECTION, tokenLocation);
             break;
         }
         case '2': {
-            getAndAdvanceChar();
-            if (hasCharsLeft() && getAndRetainChar() == '>') {
-                getAndAdvanceChar();
-                nextToken = Token(TokenKind::ERROR_REDIRECTION, tokenLocation);
+            advanceChar();
+            if (!endOfInputReached() && getChar() == '>') {
+                advanceChar();
+                currentToken = Token(TokenKind::ERROR_REDIRECTION, tokenLocation);
                 break;
             }
             revertAdvanceChar();
         }
         [[fallthrough]];
         default: {
-            tokenLexingResult = loadStringLiteral(tokenLocation);
+            std::pair<Lexer::OperationResult, Token> result = loadStringLiteral(tokenLocation);
+            tokenLexingResult = result.first;
+            currentToken = result.second;
             break;
         }
     }
 
     if (tokenLexingResult != OperationResult::Success) {
-        nextToken = Token(TokenKind::UNKNOWN, tokenLocation);
+        currentToken = Token(TokenKind::UNKNOWN, tokenLocation);
     }
-    nextTokenLoaded = true;
 }
 
-char Lexer::getAndAdvanceChar() {
-    assert(charPointer != input.size() && "Char pointer is at the input's end - getAndAdvanceChar");
-    return input[charPointer++];
+void Lexer::advanceChar() {
+    assert(charPointer != input.size() && "Char pointer is at the input's end - advanceChar");
+    charPointer++;
 }
 
-char Lexer::getAndRetainChar() {
-    assert(charPointer != input.size() && "Char pointer is at the input's end - getAndRetainChar");
+char Lexer::getChar() {
+    assert(charPointer != input.size() && "Char pointer is at the input's end - getChar");
     return input[charPointer];
 }
 
 void Lexer::revertAdvanceChar() {
-    assert(charPointer != 0 && "Cannot revert advancing of char because char pointer points at the input start");
+    assert(charPointer != 0 && "Cannot revert advancing of char because char pointer points at the input start - revertAdvanceChar");
     charPointer--;
 }
 
-bool Lexer::hasCharsLeft() {
-    return charPointer < input.size();
+bool Lexer::endOfInputReached() {
+    return charPointer >= input.size();
 }
 
 void Lexer::skipWhitespace() {
-    while (hasCharsLeft() && whitespace.contains(getAndRetainChar())) {
-        getAndAdvanceChar();
+    while (!endOfInputReached() && whitespace.contains(getChar())) {
+        advanceChar();
     }
 }
 
-Lexer::OperationResult Lexer::loadStringLiteral(Location tokenLocation) {
+std::pair<Lexer::OperationResult, Token> Lexer::loadStringLiteral(Location tokenLocation) {
     std::string tokenData;
 
-    while (hasCharsLeft()) {
-        char c = getAndRetainChar();
+    while (!endOfInputReached()) {
+        char c = getChar();
         if (whitespace.contains(c) || c == '|' || c == '>' || c == '<') {
             break;
         }
         /// @remark Potential performance issue, string is appended char by char and reallocated after each append
-        tokenData += getAndAdvanceChar();
+        tokenData += c;
+        advanceChar();
     }
 
-    nextToken = Token(TokenKind::STRING_LITERAL, tokenLocation, tokenData);
-
-    return OperationResult::Success;
+    return { OperationResult::Success, Token(TokenKind::STRING_LITERAL, tokenLocation, tokenData) };
 }
 
 } // namespace shelly::ast
